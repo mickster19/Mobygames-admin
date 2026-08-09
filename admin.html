@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="sw">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>MOBY STORE — Admin</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/remixicon@4.2.0/fonts/remixicon.css" rel="stylesheet">
+
+<!-- Firebase App, Auth & Firestore SDKs -->
+<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+
+<style>
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+:root{
+  --brand:#0F8A4B;--brand-dark:#0B6B3A;--brand-glow:rgba(15,138,75,0.14);
+  --bg-main:#F6FAF7;--bg-card:#FFFFFF;--bg-input:#EFF6F1;
+  --text-main:#0E2318;--text-muted:#6B7C72;--border-color:#DCEAE0;
+  --green:#0F8A4B;--red:#E5484D;--gold:#C98A16;
+  --font-display:'Sora','Plus Jakarta Sans',sans-serif;--font-body:'Plus Jakarta Sans',sans-serif;--mono:'Space Grotesk','Plus Jakarta Sans',sans-serif;
+  --radius-lg:18px;--radius-md:12px;--radius-sm:8px;
+}
+html,body{width:100%;background:var(--bg-main);font-family:var(--font-body);color:var(--text-main);}
+body{min-height:100vh;display:flex;flex-direction:column;}
+img{display:block;max-width:100%;}
+button{font-family:inherit;border:none;cursor:pointer;}
+input,textarea,select{font-family:inherit;color:inherit;-webkit-appearance:none;}
+
+/* ---------- LOGIN ---------- */
+#loginScreen{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;background:radial-gradient(circle at 15% 0%,rgba(15,138,75,0.10),transparent 45%),var(--bg-main);}
+.login-card{background:var(--bg-card);border:1px solid var(--border-color);border-radius:var(--radius-lg);padding:36px 28px;width:100%;max-width:380px;box-shadow:0 20px 50px rgba(15,60,35,0.08);}
+.login-logo{font-family:var(--font-display);font-size:24px;font-weight:800;text-align:center;margin-bottom:4px;}
+.login-logo .g{color:var(--brand);}
+.login-sub{text-align:center;color:var(--text-muted);font-size:13px;margin-bottom:26px;}
+.field{margin-bottom:14px;}
+.field label{font-size:12px;font-weight:700;color:var(--text-muted);display:block;margin-bottom:6px;}
+.field input{width:100%;padding:13px 14px;border-radius:var(--radius-md);border:1px solid var(--border-color);background:var(--bg-input);font-size:14px;outline:none;}
+.field input:focus{border-color:var(--brand);}
+.btn-primary{width:100%;padding:14px;border-radius:30px;background:var(--brand);color:#fff;font-weight:700;font-size:14.5px;margin-top:8px;transition:transform .15s;}
+.btn-primary:active{transform:scale(.97);}
+.login-err{color:var(--red);font-size:12.5px;text-align:center;margin-top:12px;min-height:16px;}
+.login-hint{margin-top:18px;font-size:11.5px;color:var(--text-muted);text-align:center;line-height:1.6;}
+
+/* ---------- APP SHELL ---------- */
+#appShell{display:none;min-height:100vh;flex-direction:column;}
+.topbar{position:sticky;top:0;z-index:100;background:rgba(255,255,255,0.9);backdrop-filter:blur(12px);border-bottom:1px solid var(--border-color);padding:16px 20px;display:flex;align-items:center;justify-content:space-between;}
+.topbar .logo{font-family:var(--font-display);font-size:18px;font-weight:800;display:flex;gap:4px;align-items:center;}
+.topbar .logo .g{color:var(--brand);}
+.topbar .logo .tag{font-size:10px;font-weight:700;background:var(--bg-input);color:var(--brand);padding:3px 8px;border-radius:20px;margin-left:6px;letter-spacing:.5px;}
+.logout-btn{width:38px;height:38px;border-radius:50%;background:var(--bg-input);display:flex;align-items:center;justify-content:center;font-size:17px;color:var(--text-muted);}
+.logout-btn:active{transform:scale(.9);}
+
+.tabs{display:flex;gap:8px;padding:14px 16px;overflow-x:auto;}
+.tabs::-webkit-scrollbar{display:none;}
+.tab{padding:10px 16px;border-radius:20px;background:var(--bg-card);border:1px solid var(--border-color);font-size:13px;font-weight:700;color:var(--text-muted);white-space:nowrap;display:flex;align-items:center;gap:6px;}
+.tab.active{background:var(--brand);color:#fff;border-color:var(--brand);}
+
+.content{flex:1;padding:4px 16px 100px;}
+.panel{display:none;}
+.panel.active{display:block;animation:fadeIn .3s ease;}
+@keyframes fadeIn{from{opacity:0;transform:translateY(8px);}to{opacity:1;transform:translateY(0);}}
+
+.panel-head{display:flex;align-items:center;justify-content:space-between;margin:10px 4px 14px;}
+.panel-title{font-family:var(--font-display);font-size:16px;font-weight:700;}
+.add-btn{background:var(--brand);color:#fff;font-size:13px;font-weight:700;padding:9px 16px;border-radius:20px;display:flex;align-items:center;gap:6px;}
+.add-btn:active{transform:scale(.95);}
+
+.item-row{background:var(--bg-card);border:1px solid var(--border-color);border-radius:var(--radius-md);padding:12px;display:flex;align-items:center;gap:12px;margin-bottom:10px;}
+.item-thumb{width:52px;height:52px;border-radius:10px;background:var(--bg-input);display:flex;align-items:center;justify-content:center;font-size:24px;overflow:hidden;flex-shrink:0;}
+.item-thumb img{width:100%;height:100%;object-fit:cover;}
+.item-info{flex:1;min-width:0;}
+.item-name{font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.item-meta{font-size:11.5px;color:var(--text-muted);margin-top:3px;display:flex;gap:8px;}
+.item-actions{display:flex;gap:6px;}
+.icon-btn{width:34px;height:34px;border-radius:9px;background:var(--bg-input);display:flex;align-items:center;justify-content:center;font-size:16px;color:var(--text-muted);}
+.icon-btn:active{transform:scale(.9);}
+.icon-btn.edit{color:var(--brand);}
+.icon-btn.del{color:var(--red);}
+
+.empty-state{padding:50px 20px;text-align:center;color:var(--text-muted);font-size:13.5px;}
+
+.cat-chip{display:inline-flex;align-items:center;gap:8px;background:var(--bg-card);border:1px solid var(--border-color);padding:9px 14px;border-radius:20px;font-size:12.5px;font-weight:600;margin:0 8px 8px 0;}
+.cat-chip .rm{color:var(--red);font-size:15px;cursor:pointer;}
+.cat-add-row{display:flex;gap:8px;margin-top:14px;}
+.cat-add-row input{flex:1;padding:12px 14px;border-radius:var(--radius-md);border:1px solid var(--border-color);background:var(--bg-card);font-size:13.5px;outline:none;}
+.cat-add-row input:focus{border-color:var(--brand);}
+.cat-add-row button{background:var(--brand);color:#fff;padding:0 18px;border-radius:var(--radius-md);font-weight:700;font-size:13px;}
+.cat-group{margin-bottom:26px;}
+.cat-group-title{font-size:13px;font-weight:700;color:var(--text-muted);margin-bottom:10px;text-transform:uppercase;letter-spacing:.4px;}
+
+/* ---------- MODAL ---------- */
+.modal-overlay{position:fixed;inset:0;background:rgba(14,35,24,0.45);z-index:300;display:none;align-items:flex-end;justify-content:center;}
+.modal-overlay.show{display:flex;}
+.modal{background:var(--bg-card);width:100%;max-width:520px;border-radius:22px 22px 0 0;padding:22px 20px calc(22px + env(safe-area-inset-bottom));max-height:88vh;overflow-y:auto;animation:slideUp .3s cubic-bezier(0.16,1,0.3,1);}
+@keyframes slideUp{from{transform:translateY(40px);opacity:0;}to{transform:translateY(0);opacity:1;}}
+.modal-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px;}
+.modal-title{font-family:var(--font-display);font-size:17px;font-weight:800;}
+.modal-close{width:32px;height:32px;border-radius:50%;background:var(--bg-input);display:flex;align-items:center;justify-content:center;font-size:16px;color:var(--text-muted);}
+.field textarea{width:100%;padding:13px 14px;border-radius:var(--radius-md);border:1px solid var(--border-color);background:var(--bg-input);font-size:14px;outline:none;resize:vertical;min-height:70px;}
+.field textarea:focus,.field select:focus{border-color:var(--brand);}
+.field select{width:100%;padding:13px 14px;border-radius:var(--radius-md);border:1px solid var(--border-color);background:var(--bg-input);font-size:14px;outline:none;}
+.field-row{display:flex;gap:10px;}
+.field-row .field{flex:1;}
+.switch-row{display:flex;align-items:center;justify-content:space-between;background:var(--bg-input);padding:12px 14px;border-radius:var(--radius-md);margin-bottom:14px;}
+.switch-row span{font-size:13.5px;font-weight:600;}
+.switch{width:44px;height:26px;border-radius:20px;background:var(--border-color);position:relative;cursor:pointer;transition:background .2s;flex-shrink:0;}
+.switch.on{background:var(--brand);}
+.switch::after{content:'';position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform .2s;box-shadow:0 1px 3px rgba(0,0,0,0.2);}
+.switch.on::after{transform:translateX(18px);}
+.modal-actions{display:flex;gap:10px;margin-top:18px;}
+.btn-secondary{flex:1;padding:14px;border-radius:30px;background:var(--bg-input);color:var(--text-main);font-weight:700;font-size:14px;}
+.btn-danger-outline{padding:14px 18px;border-radius:30px;background:#FDEDED;color:var(--red);font-weight:700;font-size:14px;}
+.field-hint{font-size:11px;color:var(--text-muted);margin-top:5px;}
+
+.toast-stack{position:fixed;top:20px;left:0;right:0;z-index:500;display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none;padding:0 20px;}
+.toast{background:var(--bg-card);color:var(--text-main);padding:14px 18px;border-radius:var(--radius-md);display:flex;align-items:center;gap:12px;font-size:13.5px;font-weight:600;box-shadow:0 12px 32px rgba(15,60,35,0.18);max-width:380px;width:100%;border:1px solid var(--border-color);transform:translateY(-20px);opacity:0;transition:all .3s ease;}
+.toast.show{transform:translateY(0);opacity:1;}
+.toast.success{border-left:4px solid var(--green);}
+.toast.error{border-left:4px solid var(--red);}
+.toast.info{border-left:4px solid var(--brand);}
+</style>
+</head>
+<body>
+
+<div class="toast-stack" id="toastStack"></div>
+
+<!-- ================= LOGIN ================= -->
+<div id="loginScreen">
+  <div class="login-card">
+    <div class="login-logo"><span>MOBY</span> <span class="g">STORE</span></div>
+    <div class="login-sub">Admin Panel — Ingia ili kudhibiti duka</div>
+    <div class="field">
+      <label>Barua pepe</label>
+      <input type="email" id="loginEmail" placeholder="admin@mobystore.com" autocomplete="username">
+    </div>
+    <div class="field">
+      <label>Nenosiri</label>
+      <input type="password" id="loginPass" placeholder="••••••••" autocomplete="current-password">
+    </div>
+    <button class="btn-primary" id="loginBtn">Ingia</button>
+    <div class="login-err" id="loginErr"></div>
+    <div class="login-hint">Tumia akaunti ya Admin uliyoiunda kwenye<br>Firebase Console → Authentication → Email/Password.</div>
+  </div>
+</div>
+
+<!-- ================= APP SHELL ================= -->
+<div id="appShell">
+  <div class="topbar">
+    <div class="logo"><span>MOBY</span> <span class="g">STORE</span><span class="tag">ADMIN</span></div>
+    <div class="logout-btn" id="logoutBtn"><i class="ri-logout-box-r-line"></i></div>
+  </div>
+
+  <div class="tabs">
+    <div class="tab active" data-tab="games" onclick="switchTab('games')"><i class="ri-gamepad-line"></i> Games</div>
+    <div class="tab" data-tab="accounts" onclick="switchTab('accounts')"><i class="ri-id-card-line"></i> Accounts</div>
+    <div class="tab" data-tab="mods" onclick="switchTab('mods')"><i class="ri-bubble-chart-line"></i> Mods</div>
+    <div class="tab" data-tab="categories" onclick="switchTab('categories')"><i class="ri-price-tag-3-line"></i> Categories</div>
+  </div>
+
+  <div class="content">
+    <div class="panel active" id="panel-games">
+      <div class="panel-head"><div class="panel-title">Games <span style="color:var(--text-muted);font-weight:500" id="countGames"></span></div><div class="add-btn" onclick="openItemModal('games')"><i class="ri-add-line"></i> Ongeza</div></div>
+      <div id="list-games"></div>
+    </div>
+    <div class="panel" id="panel-accounts">
+      <div class="panel-head"><div class="panel-title">Accounts <span style="color:var(--text-muted);font-weight:500" id="countAccounts"></span></div><div class="add-btn" onclick="openItemModal('accounts')"><i class="ri-add-line"></i> Ongeza</div></div>
+      <div id="list-accounts"></div>
+    </div>
+    <div class="panel" id="panel-mods">
+      <div class="panel-head"><div class="panel-title">Mods <span style="color:var(--text-muted);font-weight:500" id="countMods"></span></div><div class="add-btn" onclick="openItemModal('mods')"><i class="ri-add-line"></i> Ongeza</div></div>
+      <div id="list-mods"></div>
+    </div>
+    <div class="panel" id="panel-categories">
+      <div class="panel-head"><div class="panel-title">Categories</div></div>
+      <div id="catGroups"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= ITEM MODAL (Games/Accounts/Mods) ================= -->
+<div class="modal-overlay" id="itemModalOverlay">
+  <div class="modal">
+    <div class="modal-head">
+      <div class="modal-title" id="itemModalTitle">Ongeza bidhaa</div>
+      <div class="modal-close" onclick="closeItemModal()"><i class="ri-close-line"></i></div>
+    </div>
+    <div class="field">
+      <label>Jina la bidhaa</label>
+      <input type="text" id="f_name" placeholder="mfano: FC 26 Mobile">
+    </div>
+    <div class="field">
+      <label>Picha (URL) au Emoji</label>
+      <input type="text" id="f_icon" placeholder="https://... au 🎮">
+      <div class="field-hint">Weka link ya picha (inayoanza na http) au emoji moja.</div>
+    </div>
+    <div class="field-row">
+      <div class="field">
+        <label>Kategoria</label>
+        <select id="f_cat"></select>
+      </div>
+      <div class="field">
+        <label>Rating (0–5)</label>
+        <input type="number" id="f_rating" min="0" max="5" step="0.1" placeholder="5.0">
+      </div>
+    </div>
+    <div class="switch-row">
+      <span>Bidhaa ni BURE (Free)?</span>
+      <div class="switch" id="f_free" onclick="this.classList.toggle('on')"></div>
+    </div>
+    <div class="field" id="priceField">
+      <label>Bei (Tsh)</label>
+      <input type="number" id="f_price" placeholder="5000">
+    </div>
+    <div class="field">
+      <label>Maelezo</label>
+      <textarea id="f_desc" placeholder="Maelezo ya bidhaa..."></textarea>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-secondary" onclick="closeItemModal()">Ghairi</button>
+      <button class="btn-primary" style="flex:2" id="saveItemBtn" onclick="saveItem()">Hifadhi</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ================== FIREBASE CONFIGURATION ==================
+// LAZIMA ifanane kabisa na config iliyotumika kwenye web.html
+const firebaseConfig = {
+  apiKey: "AIzaSyBXLW5Vq7dbpxh750DGCIia-camkIiJ1S8",
+  authDomain: "moby-store.firebaseapp.com",
+  projectId: "moby-store",
+  storageBucket: "moby-store.appspot.com",
+  messagingSenderId: "10000000000",
+  appId: "1:10000000000:web:abcdef123456"
+};
+
+firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth();
+const db = firebase.firestore();
+
+function $(id){return document.getElementById(id);}
+
+function showToast(type,icon,msg){
+  const stack=$('toastStack');
+  const t=document.createElement('div');t.className=`toast ${type}`;
+  t.innerHTML=`<span>${icon}</span><span>${msg}</span>`;
+  stack.appendChild(t);
+  setTimeout(()=>t.classList.add('show'),10);
+  setTimeout(()=>{t.classList.remove('show');setTimeout(()=>t.remove(),300);},3200);
+}
+
+// ================== AUTH ==================
+$('loginBtn').onclick = () => {
+  const email = $('loginEmail').value.trim();
+  const pass = $('loginPass').value;
+  $('loginErr').textContent = '';
+  if(!email || !pass){ $('loginErr').textContent = 'Jaza barua pepe na nenosiri.'; return; }
+  auth.signInWithEmailAndPassword(email, pass).catch(err => {
+    $('loginErr').textContent = 'Imeshindikana kuingia: barua pepe au nenosiri sio sahihi.';
+  });
+};
+$('loginPass').addEventListener('keydown', e => { if(e.key==='Enter') $('loginBtn').click(); });
+
+$('logoutBtn').onclick = () => auth.signOut();
+
+auth.onAuthStateChanged(user => {
+  if(user){
+    $('loginScreen').style.display='none';
+    $('appShell').style.display='flex';
+    loadFirebaseData();
+  } else {
+    $('loginScreen').style.display='flex';
+    $('appShell').style.display='none';
+  }
+});
+
+// ================== STATE ==================
+let GAMES=[], ACCOUNTS=[], MODS=[], CATEGORIES={games:[],accounts:[],mods:[]};
+let currentModalType=null;
+let editingId=null;
+
+function listForType(type){return type==='games'?GAMES:type==='accounts'?ACCOUNTS:MODS;}
+function isImageUrl(s){return /^(https?:\/\/|\/\/|data:image)/i.test(String(s||'').trim());}
+function thumbTag(src){return isImageUrl(src)?`<img src="${src}">`:src||'🎮';}
+function formatPrice(p,f){return (f||p===0||p==='0')?'FREE':'Tsh '+Number(p).toLocaleString('en-US');}
+
+// ================== REALTIME LISTENERS ==================
+function loadFirebaseData(){
+  db.collection('games').onSnapshot(snap => { GAMES = snap.docs.map(d=>({id:d.id,...d.data()})); renderAll(); });
+  db.collection('accounts').onSnapshot(snap => { ACCOUNTS = snap.docs.map(d=>({id:d.id,...d.data()})); renderAll(); });
+  db.collection('mods').onSnapshot(snap => { MODS = snap.docs.map(d=>({id:d.id,...d.data()})); renderAll(); });
+  db.collection('categories').onSnapshot(snap => {
+    snap.docs.forEach(d => { CATEGORIES[d.id] = d.data().list || []; });
+    renderAll();
+  });
+}
+
+function renderAll(){
+  ['games','accounts','mods'].forEach(renderList);
+  renderCategoryPanel();
+}
+
+function renderList(type){
+  const data = listForType(type);
+  $('count'+type.charAt(0).toUpperCase()+type.slice(1)).textContent = `(${data.length})`;
+  const el = $('list-'+type);
+  if(!data.length){ el.innerHTML = `<div class="empty-state">Bado hakuna bidhaa. Bofya "Ongeza" kuanza.</div>`; return; }
+  el.innerHTML = data.map(item => `
+    <div class="item-row">
+      <div class="item-thumb">${thumbTag(item.icon)}</div>
+      <div class="item-info">
+        <div class="item-name">${item.name}</div>
+        <div class="item-meta"><span>${item.cat||'General'}</span><span>${formatPrice(item.price,item.free)}</span><span>★ ${item.rating||'5.0'}</span></div>
+      </div>
+      <div class="item-actions">
+        <div class="icon-btn edit" onclick="openItemModal('${type}','${item.id}')"><i class="ri-pencil-line"></i></div>
+        <div class="icon-btn del" onclick="deleteItem('${type}','${item.id}')"><i class="ri-delete-bin-line"></i></div>
+      </div>
+    </div>`).join('');
+}
+
+// ================== TABS ==================
+function switchTab(tab){
+  document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active', t.dataset.tab===tab));
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+  $('panel-'+tab).classList.add('active');
+}
+
+// ================== ITEM MODAL (Add/Edit) ==================
+function openItemModal(type, id=null){
+  currentModalType = type;
+  editingId = id;
+  const cats = CATEGORIES[type] || [];
+  $('f_cat').innerHTML = cats.length ? cats.map(c=>`<option value="${c}">${c}</option>`).join('') : `<option value="General">General</option>`;
+
+  if(id){
+    const item = listForType(type).find(i=>i.id===id);
+    $('itemModalTitle').textContent = 'Hariri bidhaa';
+    $('f_name').value = item.name || '';
+    $('f_icon').value = item.icon || '';
+    $('f_cat').value = item.cat || cats[0] || 'General';
+    $('f_rating').value = item.rating || '';
+    $('f_price').value = item.price || '';
+    $('f_free').classList.toggle('on', !!item.free);
+    $('f_desc').value = item.desc || '';
+  } else {
+    $('itemModalTitle').textContent = 'Ongeza bidhaa';
+    $('f_name').value=''; $('f_icon').value=''; $('f_rating').value=''; $('f_price').value=''; $('f_desc').value='';
+    $('f_free').classList.remove('on');
+  }
+  $('priceField').style.display = $('f_free').classList.contains('on') ? 'none' : 'block';
+  $('itemModalOverlay').classList.add('show');
+}
+document.getElementById('f_free').onclick = function(){
+  this.classList.toggle('on');
+  $('priceField').style.display = this.classList.contains('on') ? 'none' : 'block';
+};
+
+function closeItemModal(){ $('itemModalOverlay').classList.remove('show'); currentModalType=null; editingId=null; }
+
+async function saveItem(){
+  const name = $('f_name').value.trim();
+  if(!name){ showToast('error','⚠️','Jina la bidhaa linahitajika.'); return; }
+  const free = $('f_free').classList.contains('on');
+  const payload = {
+    name,
+    icon: $('f_icon').value.trim(),
+    cat: $('f_cat').value,
+    rating: parseFloat($('f_rating').value) || 5.0,
+    free,
+    price: free ? 0 : (parseFloat($('f_price').value) || 0),
+    desc: $('f_desc').value.trim()
+  };
+  $('saveItemBtn').textContent = 'Inahifadhi...';
+  try{
+    if(editingId){
+      await db.collection(currentModalType).doc(editingId).update(payload);
+      showToast('success','✅','Bidhaa imesasishwa.');
+    } else {
+      await db.collection(currentModalType).add(payload);
+      showToast('success','✅','Bidhaa imeongezwa.');
+    }
+    closeItemModal();
+  }catch(err){
+    showToast('error','⚠️','Imeshindikana kuhifadhi: '+err.message);
+  }
+  $('saveItemBtn').textContent = 'Hifadhi';
+}
+
+async function deleteItem(type,id){
+  if(!confirm('Una uhakika unataka kufuta bidhaa hii?')) return;
+  try{
+    await db.collection(type).doc(id).delete();
+    showToast('info','🗑️','Bidhaa imefutwa.');
+  }catch(err){
+    showToast('error','⚠️','Imeshindikana kufuta: '+err.message);
+  }
+}
+
+// ================== CATEGORIES ==================
+const catTypeLabels = {games:'Games', accounts:'Accounts', mods:'Mods'};
+
+function renderCategoryPanel(){
+  const el = $('catGroups');
+  el.innerHTML = Object.keys(catTypeLabels).map(type => {
+    const cats = CATEGORIES[type] || [];
+    return `
+    <div class="cat-group">
+      <div class="cat-group-title">${catTypeLabels[type]}</div>
+      <div>${cats.map(c => `<span class="cat-chip">${c} <span class="rm" onclick="removeCategory('${type}','${c}')"><i class="ri-close-line"></i></span></span>`).join('') || '<span style="font-size:12.5px;color:var(--text-muted)">Hakuna kategoria bado.</span>'}</div>
+      <div class="cat-add-row">
+        <input type="text" id="newcat_${type}" placeholder="Ongeza kategoria mpya...">
+        <button onclick="addCategory('${type}')">Ongeza</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+async function addCategory(type){
+  const input = $('newcat_'+type);
+  const val = input.value.trim();
+  if(!val) return;
+  const current = CATEGORIES[type] || [];
+  if(current.includes(val)){ showToast('info','ℹ️','Kategoria hii tayari ipo.'); return; }
+  const updated = [...current, val];
+  try{
+    await db.collection('categories').doc(type).set({list: updated}, {merge:true});
+    input.value='';
+    showToast('success','✅','Kategoria imeongezwa.');
+  }catch(err){
+    showToast('error','⚠️','Imeshindikana: '+err.message);
+  }
+}
+
+async function removeCategory(type, cat){
+  if(!confirm(`Futa kategoria "${cat}"?`)) return;
+  const updated = (CATEGORIES[type]||[]).filter(c=>c!==cat);
+  try{
+    await db.collection('categories').doc(type).set({list: updated}, {merge:true});
+    showToast('info','🗑️','Kategoria imefutwa.');
+  }catch(err){
+    showToast('error','⚠️','Imeshindikana: '+err.message);
+  }
+}
+</script>
+</body>
+</html>
